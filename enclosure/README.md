@@ -18,7 +18,8 @@ openscad julelys_pi4_hat_case.scad          # preview with dummy boards
 - **Base:** Pi 4 on four 4 mm standoffs, screwed from below. No screw posts:
   the boards and their spacers hold the base and the lid together. Openings for
   USB-C, 2x micro-HDMI and audio (bottom edge), USB 2.0, USB 3.0 and Ethernet
-  (right edge), microSD, the HAT's USB-C and the V_IN wires (left edge). The
+  (right edge), microSD and the V_IN wires (left edge). The HAT's USB-C is
+  only for debugging and has no opening. The
   fan grille is in the GPIO-side wall; exhaust slots high in the bottom wall
   and in the floor under the Pi.
 - **Lid:** a window over the XH outputs J4-J11 and the V_IN terminals (the
@@ -79,9 +80,9 @@ shorter thread, lower `lid_boss_h` (or the lid) to match.
 Made for a 0.4 mm nozzle and 0.2 mm layers, PLA or PETG, no supports:
 
 - **Base** floor down, **lid** top down (the STL is already turned over).
-- Round holes in the walls (audio, fan screws) are teardrops, the fan grille
-  is vertical slots, and the port openings have flat tops short enough to
-  bridge (at most 17 mm).
+- The round holes in the walls (audio 7.5 mm, fan screws) are small enough
+  to print without support, the fan grille is vertical slots, and the port
+  openings have flat tops short enough to bridge (at most 17 mm).
 - The screw recesses in the floor are closed by a two-layer bridge (a slot,
   then a square), so the layer over them does not sag into the hole.
 - The bed-side edges have a 0.6 mm chamfer against elephant foot.
@@ -91,5 +92,5 @@ Made for a 0.4 mm nozzle and 0.2 mm layers, PLA or PETG, no supports:
 ## Not yet checked on a print
 
 Port positions come from the Pi 4 mechanical drawing and the HAT from
-`Julelys.kicad_pcb`. Print the base first and check the fit of the ports and
-the HAT's USB-C before printing the lid.
+`Julelys.kicad_pcb`. Print the base first and check the fit of the ports before
+printing the lid.

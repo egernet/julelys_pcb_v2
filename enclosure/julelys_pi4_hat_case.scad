@@ -15,8 +15,8 @@ $fn = 40;
 eps = 0.01;
 
 // ---- printer / fit (FDM, 0.4 mm nozzle, 0.2 mm layers) ---------------------
-// Base prints floor down, lid prints top down: no supports needed. Holes in
-// the walls are teardrops or vertical slots, wall openings have flat tops
+// Base prints floor down, lid prints top down: no supports needed. Round holes
+// in the walls are small enough to bridge, wall openings have flat tops
 // short enough to bridge, and the screw recesses in the floor use a two-layer
 // bridge so the first layer over them prints in the air without sagging.
 wall   = 2.0;    // side walls (5 perimeters)
@@ -87,12 +87,6 @@ module rbox_ch(x0, y0, x1, y1, h, top = false, r = corner_r, c = chamfer) {
     }
 }
 
-// Teardrop (2D) with the point towards +y: a round hole in a wall that
-// prints without support once +y is turned upwards.
-module teardrop(d) {
-    hull() { circle(d = d); rotate(45) square(d / 2); }
-}
-
 // Cut through the bottom wall (y = 0 side): centre x, width, z from-to
 module cut_bottom(cx, w, z0, z1) {
     translate([cx - w / 2, out_y0 - 1, z0]) cube([w, wall + gap + 2, z1 - z0]);
@@ -145,16 +139,16 @@ module base() {
         cut_bottom(11.2, 12, pi_top - 1.5, pi_top + 6.5);     // USB-C power
         cut_bottom(26.0, 11, pi_top - 1.5, pi_top + 6.5);     // micro-HDMI 0
         cut_bottom(39.5, 11, pi_top - 1.5, pi_top + 6.5);     // micro-HDMI 1
-        translate([54.0, out_y0 - 1, pi_top + 3]) rotate([-90, 0, 0]) mirror([0, 1]) linear_extrude(wall + gap + 2) teardrop(7.5);  // audio
+        translate([54.0, out_y0 - 1, pi_top + 3]) rotate([-90, 0, 0]) cylinder(d = 7.5, h = wall + gap + 2);  // audio
 
         // --- Pi right edge (x = 85): USB 2.0, USB 3.0, Ethernet
         cut_right(9.0,   15.5, pi_top - 0.5, pi_top + 16.5);
         cut_right(27.0,  15.5, pi_top - 0.5, pi_top + 16.5);
         cut_right(45.75, 17,   pi_top - 0.5, pi_top + 14.5);
 
-        // --- left edge (x = 0): microSD under the Pi, HAT USB-C, V_IN wires
+        // --- left edge (x = 0): microSD under the Pi, V_IN wires (no opening for
+        // the HAT USB-C: it is only for debugging, with the lid off)
         cut_left(28, 14, floor_t + 0.5, pi_z + 0.2);                 // microSD (Pi underside)
-        cut_left(56 - 40.0, 12, hat_top - 1, hat_top + 6);           // HAT USB-C (P1)
         cut_left((56 - 31.4 + 56 - 8.6) / 2, 56 - 8.6 - (56 - 31.4) + 2, hat_top, box_h + 1);  // V_IN1/2 wires (open to the top)
 
         // --- vents: floor under the Pi, low on the GPIO side wall
@@ -167,7 +161,7 @@ module base() {
         translate([fan_x, in_y1 - 1, fan_cz]) rotate([-90, 0, 0]) {
             linear_extrude(wall + 2) fan_grille();
             for (sx = [-1, 1], sz = [-1, 1]) translate([sx * fan_hole_d / 2, sz * fan_hole_d / 2, 0])
-                mirror([0, 1]) linear_extrude(wall + 2) teardrop(fan_screw);
+                cylinder(d = fan_screw, h = wall + 2);
         }
 
         // --- exhaust: slots high in the bottom wall, above the port openings

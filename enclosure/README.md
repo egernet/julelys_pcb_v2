@@ -23,7 +23,8 @@ openscad julelys_pi4_hat_case.scad          # preview with dummy boards
   and in the floor under the Pi.
 - **Lid:** a window over the XH outputs J4-J11 and the V_IN terminals (the
   cables leave upwards, and the terminal screws can be reached), holes for the
-  LEDs D1-D3, D5, D9 and the BOOT/RESET buttons, and exhaust slots over the
+  LEDs D1-D3, D5, D9 and the BOOT/RESET buttons, a slot over the J12 pin
+  header (a Dupont plug on it is taller than the box), and exhaust slots over the
   USB/Ethernet end. 2 mm bosses under the lid rest on the upper spacers.
 - **Fan:** 30 x 30 x 7 mm, holes 24 mm apart, standing inside against the
   GPIO-side wall and blowing in across the Pi and the HAT. It sits right of the
@@ -72,6 +73,20 @@ up (8 in all):
 
 A 6 mm male thread sticks out 2 mm above the lid. If the spacers have a
 shorter thread, lower `lid_boss_h` (or the lid) to match.
+
+## Printing (FDM)
+
+Made for a 0.4 mm nozzle and 0.2 mm layers, PLA or PETG, no supports:
+
+- **Base** floor down, **lid** top down (the STL is already turned over).
+- Round holes in the walls (audio, fan screws) are teardrops, the fan grille
+  is vertical slots, and the port openings have flat tops short enough to
+  bridge (at most 17 mm).
+- The screw recesses in the floor are closed by a two-layer bridge (a slot,
+  then a square), so the layer over them does not sag into the hole.
+- The bed-side edges have a 0.6 mm chamfer against elephant foot.
+- Holes are 3.0 mm for M2.5 because printed holes come out small. If the lid
+  is too tight or loose on the base, change `fit` (now 0.35 mm per side).
 
 ## Not yet checked on a print
 

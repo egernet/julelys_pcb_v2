@@ -14,12 +14,18 @@ part = "assembly";
 $fn = 40;
 eps = 0.01;
 
-// ---- printer / fit ---------------------------------------------------------
-wall   = 2.0;    // side walls
+// ---- printer / fit (FDM, 0.4 mm nozzle, 0.2 mm layers) ---------------------
+// Base prints floor down, lid prints top down: no supports needed. Holes in
+// the walls are teardrops or vertical slots, wall openings have flat tops
+// short enough to bridge, and the screw recesses in the floor use a two-layer
+// bridge so the first layer over them prints in the air without sagging.
+wall   = 2.0;    // side walls (5 perimeters)
 floor_t = 2.0;   // bottom
 lid_t  = 2.0;    // lid plate
 gap    = 0.8;    // clearance between boards and walls
-fit    = 0.25;   // lid lip clearance per side
+fit    = 0.35;   // lid lip clearance per side
+chamfer = 0.6;   // bed-side edge chamfer, hides elephant foot
+layer  = 0.2;    // for the bridge layers over the screw recesses
 
 // ---- boards ----------------------------------------------------------------
 pi_l = 85;  pi_w = 56;  pcb_t = 1.4;
@@ -35,7 +41,7 @@ hat_z = pi_top + hat_spacing;            // HAT underside
 hat_top = hat_z + hat_t;
 
 // ---- fan (30 x 30 x 7, M2.5 holes 24 mm apart) -----------------------------
-fan_s = 30; fan_h = 7; fan_hole_d = 24; fan_screw = 2.9;
+fan_s = 30; fan_h = 7; fan_hole_d = 24; fan_screw = 3.0;
 // The fan stands against the inside of the GPIO-side wall (y = top) and blows
 // in across the boards. It sits right of the 2x20 header and socket, which
 // form a plastic wall along that edge and would block the air under the HAT.
@@ -64,13 +70,27 @@ corner_r = 3;
 spacer_l   = 11;
 spacer_top = hat_top + spacer_l;        // top of the upper spacer
 lid_boss_h = box_h - spacer_top;        // boss under the lid down onto the spacer
-m25_clear  = 2.8;
-screw_head_d = 5.2; screw_head_h = 1.4; // M2.5 pan head, recessed into the floor
+m25_clear  = 3.0;                       // printed holes come out undersize
+screw_head_d = 5.6; screw_head_h = 2.0; // M2.5 pan head, recessed into the floor
 
 // ---- helpers ---------------------------------------------------------------
 module rbox(x0, y0, x1, y1, h, r = corner_r) {
     translate([x0, y0, 0]) linear_extrude(h)
         offset(r) offset(-r) square([x1 - x0, y1 - y0]);
+}
+
+// Same, with the bed-side edge chamfered (bed at z = 0, or at z = h if top)
+module rbox_ch(x0, y0, x1, y1, h, top = false, r = corner_r, c = chamfer) {
+    hull() {
+        translate([0, 0, top ? 0 : c]) rbox(x0, y0, x1, y1, h - c, r);
+        translate([0, 0, top ? h - eps : 0]) rbox(x0 + c, y0 + c, x1 - c, y1 - c, eps, r - c);
+    }
+}
+
+// Teardrop (2D) with the point towards +y: a round hole in a wall that
+// prints without support once +y is turned upwards.
+module teardrop(d) {
+    hull() { circle(d = d); rotate(45) square(d / 2); }
 }
 
 // Cut through the bottom wall (y = 0 side): centre x, width, z from-to
@@ -91,13 +111,12 @@ module vent_slots(x0, x1, y, n, len, w = 2) {
     for (i = [0 : n - 1]) translate([x0 + i * step + step / 2 - w / 2, y, 0]) cube([w, len, 50]);
 }
 
-// Round fan grille (2D): rings and spokes
+// Fan grille (2D): vertical slots inside the fan's circle. In the printed
+// wall the slots stand upright, so each only bridges its 2 mm width.
 module fan_grille() {
-    difference() {
+    intersection() {
         circle(d = 28);
-        for (r = [7, 12]) difference() { circle(d = 2 * r + 1.6); circle(d = 2 * r); }
-        circle(d = 8);
-        for (a = [0 : 60 : 359]) rotate(a) translate([0, -0.8]) square([15, 1.6]);
+        for (i = [-4 : 4]) translate([i * 3.2 - 1, -15]) square([2, 30]);
     }
 }
 
@@ -106,7 +125,7 @@ module base() {
     difference() {
         union() {
             difference() {
-                rbox(out_x0, out_y0, out_x1, out_y1, box_h);
+                rbox_ch(out_x0, out_y0, out_x1, out_y1, box_h);
                 translate([0, 0, floor_t]) rbox(in_x0, in_y0, in_x1, in_y1, box_h, corner_r - wall);
             }
             // Pi standoffs
@@ -117,13 +136,16 @@ module base() {
         for (h = holes) translate([h[0], h[1], -1]) {
             cylinder(d = m25_clear, h = pi_z + 2);
             cylinder(d = screw_head_d, h = 1 + screw_head_h);
+            // bridge over the recess: one layer as a slot, the next square
+            translate([-m25_clear / 2, -screw_head_d / 2, 1 + screw_head_h - eps]) cube([m25_clear, screw_head_d, layer + eps]);
+            translate([-m25_clear / 2, -m25_clear / 2, 1 + screw_head_h]) cube([m25_clear, m25_clear, 2 * layer]);
         }
 
         // --- Pi bottom edge (y = 0): USB-C, 2x micro-HDMI, audio (plug-sized openings)
         cut_bottom(11.2, 12, pi_top - 1.5, pi_top + 6.5);     // USB-C power
         cut_bottom(26.0, 11, pi_top - 1.5, pi_top + 6.5);     // micro-HDMI 0
         cut_bottom(39.5, 11, pi_top - 1.5, pi_top + 6.5);     // micro-HDMI 1
-        translate([54.0, out_y0 - 1, pi_top + 3]) rotate([-90, 0, 0]) cylinder(d = 7.5, h = wall + gap + 2);  // audio
+        translate([54.0, out_y0 - 1, pi_top + 3]) rotate([-90, 0, 0]) mirror([0, 1]) linear_extrude(wall + gap + 2) teardrop(7.5);  // audio
 
         // --- Pi right edge (x = 85): USB 2.0, USB 3.0, Ethernet
         cut_right(9.0,   15.5, pi_top - 0.5, pi_top + 16.5);
@@ -144,7 +166,8 @@ module base() {
         // --- fan in the GPIO-side wall: grille and four M2.5 holes (nuts inside)
         translate([fan_x, in_y1 - 1, fan_cz]) rotate([-90, 0, 0]) {
             linear_extrude(wall + 2) fan_grille();
-            for (sx = [-1, 1], sz = [-1, 1]) translate([sx * fan_hole_d / 2, sz * fan_hole_d / 2, 0]) cylinder(d = fan_screw, h = wall + 2);
+            for (sx = [-1, 1], sz = [-1, 1]) translate([sx * fan_hole_d / 2, sz * fan_hole_d / 2, 0])
+                mirror([0, 1]) linear_extrude(wall + 2) teardrop(fan_screw);
         }
 
         // --- exhaust: slots high in the bottom wall, above the port openings
@@ -162,11 +185,14 @@ win = [out_x0 - 1, 56 - 35.5, 38, 56 - 6.5];   // x0, y0, x1, y1 in Pi coordinat
 
 leds = [[40.5, 47.8], [44.0, 47.8], [47.5, 47.8], [4.0, 32.6], [21.77, 47.0]];  // D1-D3, D5, D9 (HAT)
 buttons = [[61.8, 34.6], [61.8, 44.4]];                                          // SW1 BOOT, SW2 RESET (HAT)
+// J12 1x3 pin header (fan / aux), pins at HAT x 50.5..55.58, y 51.5: a Dupont
+// plug on it reaches ~36 mm, above the lid underside, so it comes through.
+j12 = [53.04, 51.5]; j12_win = [8.6, 4.6];
 
 module lid() {
     difference() {
         union() {
-            rbox(out_x0, out_y0, out_x1, out_y1, lid_t);
+            rbox_ch(out_x0, out_y0, out_x1, out_y1, lid_t, top = true);
             // bosses that rest on the upper spacers
             for (h = holes) translate([h[0], h[1], -lid_boss_h]) cylinder(d = 6, h = lid_boss_h + eps);
             // locating lip inside the walls
@@ -185,6 +211,8 @@ module lid() {
         // LED light holes and button poke holes
         for (l = leds) translate([l[0], 56 - l[1], -5]) cylinder(d = 2.5, h = 10);
         for (b = buttons) translate([b[0], 56 - b[1], -5]) cylinder(d = 3.5, h = 10);
+        translate([j12[0], 56 - j12[1], 0]) linear_extrude(10, center = true)
+            offset(0.8) offset(-0.8) square(j12_win, center = true);
         // exhaust slots over the USB/Ethernet end
         for (i = [0 : 6]) translate([67 + i * 2.6, 16, -5]) cube([1.6, 34, 10]);
         // the lip must not hit the top of the fan
@@ -212,6 +240,7 @@ module dummies() {
     }
     color("white") for (x = [14.3, 25.8], y = [8.2, 14.7, 21.2, 27.7])      // XH J4-J11
         translate([x, 56 - y - 6.2, hat_top]) cube([10.4, 6.2, 7]);
+    color("black") translate([j12[0] - 3.81, 56 - j12[1] - 1.27, hat_top]) cube([7.62, 2.54, 2.5 + 14]);  // J12 + Dupont plug
     color("lime") for (y = [8.6, 20.2]) translate([0, 56 - y - 11.2, hat_top]) cube([12.8, 11.2, 10]);  // AK300
     color("dimgray") translate([fan_x - fan_s / 2, in_y1 - fan_h, fan_cz - fan_s / 2]) cube([fan_s, fan_h, fan_s]);
 }
